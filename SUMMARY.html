@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM Speedrun — Submission Summary</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --ink:#e8eaed; --muted:#9aa3af;
+    --line:#2a2f3a; --accent:#5aa9ff; --good:#57d38c; --warn:#ffcf70; --bad:#ff7b7b;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#f7f8fa; --panel:#ffffff; --panel2:#f0f2f5; --ink:#1b1f24; --muted:#5a6472;
+      --line:#e3e6ea; --accent:#1668d6; --good:#178a52; --warn:#9a6b00; --bad:#c23b3b; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);color:var(--ink);}
+  .wrap{max-width:960px;margin:0 auto;padding:40px 22px 80px}
+  h1{font-size:30px;margin:0 0 4px;letter-spacing:-.02em}
+  h2{font-size:21px;margin:38px 0 12px;letter-spacing:-.01em;border-bottom:1px solid var(--line);padding-bottom:8px}
+  h3{font-size:16px;margin:22px 0 6px}
+  p{margin:10px 0}
+  .sub{color:var(--muted);margin:0 0 18px}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;
+    background:var(--panel2);padding:2px 6px;border-radius:5px}
+  pre{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:14px 16px;
+    overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .card .k{color:var(--muted);font-size:12.5px;text-transform:uppercase;letter-spacing:.05em}
+  .card .v{font-size:26px;font-weight:700;margin-top:4px;letter-spacing:-.02em}
+  .card .v small{font-size:14px;color:var(--muted);font-weight:500}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:14.5px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.04em}
+  td.num{text-align:right;font-family:ui-monospace,monospace}
+  .good{color:var(--good)} .bad{color:var(--bad)} .accent{color:var(--accent)}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:14px 0}
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:640px){.split{grid-template-columns:1fr}}
+  .bar{height:10px;border-radius:6px;background:var(--panel2);overflow:hidden;margin:6px 0 2px}
+  .bar>span{display:block;height:100%}
+  ul{margin:8px 0;padding-left:22px} li{margin:5px 0}
+  .tag{display:inline-block;font-size:12px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);
+    color:var(--muted);margin-right:6px}
+  .footer{color:var(--muted);font-size:13px;margin-top:40px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>2,000-Step LLM Speedrun — Submission Summary</h1>
+  <p class="sub">Mixed English + Hindi language modeling · CPU only · ≤ 2000 steps · ≤ 2,000,000 params · metric = bits per byte (lower is better)</p>
+
+  <div class="cards">
+    <div class="card"><div class="k">Baseline bpb</div><div class="v">2.3718</div></div>
+    <div class="card"><div class="k">Final bpb</div><div class="v good" id="final-bpb">2.0885</div></div>
+    <div class="card"><div class="k">Improvement</div><div class="v accent" id="final-delta">−0.2833</div></div>
+    <div class="card"><div class="k">Params</div><div class="v">1.52<small>M / 2.0M cap</small></div></div>
+    <div class="card"><div class="k">Steps</div><div class="v">2000<small> / 2000 cap</small></div></div>
+  </div>
+
+  <h2>The one-paragraph story</h2>
+  <p>The starter is mediocre in three separable ways, and each was fixed and A/B-measured independently on the official scorer. <b>(1) Tokenizer.</b> The corpus is 33% Devanagari <i>by byte</i> but only 14% by character, so the byte tokenizer spends 3 tokens on every Hindi character and starves the model of context. Replacing it with a from-scratch byte-level BPE (vocab 1536, lossless byte fallback) hit <b>2.90 bytes/token</b> and dropped bpb by <b>0.227</b> — the dominant win. <b>(2) Context.</b> Shorter BPE sequences made a longer <code>block_size</code> (128→256) nearly free, worth another <b>0.034</b>. <b>(3) Optimisation.</b> The constant-LR Adam baseline was replaced with AdamW + warmup + cosine decay + weight decay + gradient clipping, which anneals into a sharper minimum inside the same 2000 steps.</p>
+
+  <h2>Results — one change at a time</h2>
+  <table>
+    <thead><tr><th>#</th><th>Run</th><th>Isolated change</th><th class="num">dev bpb</th><th class="num">Δ</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>baseline</td><td>starter as-shipped (byte vocab 256, block 128, constant Adam)</td><td class="num">2.3718</td><td class="num">—</td></tr>
+      <tr><td>1</td><td>run1_bpe_tok</td><td>byte tokenizer → <b>BPE vocab 1536</b> + weight tying + GPT-2 init</td><td class="num">2.1453</td><td class="num good">−0.2265</td></tr>
+      <tr><td>2</td><td>run2_bigger_block</td><td>block_size 128 → <b>256</b></td><td class="num">2.1113</td><td class="num good">−0.0340</td></tr>
+      <tr><td>F</td><td><b>final ckpt.pt</b></td><td><b>AdamW + warmup→cosine + wd 0.1 + clip 1.0</b>, lr 6e-4</td><td class="num" id="tbl-final">2.0885</td><td class="num good" id="tbl-delta">−0.0228</td></tr>
+    </tbody>
+  </table>
+
+  <div class="panel">
+    <b>Cumulative descent</b>
+    <div style="margin-top:10px">
+      <div style="font-size:13px;color:var(--muted)">baseline 2.3718</div>
+      <div class="bar"><span style="width:100%;background:var(--bad)"></span></div>
+      <div style="font-size:13px;color:var(--muted)">+ BPE tokenizer → 2.1453</div>
+      <div class="bar"><span style="width:90.4%;background:var(--warn)"></span></div>
+      <div style="font-size:13px;color:var(--muted)">+ context 256 → 2.1113</div>
+      <div class="bar"><span style="width:89.0%;background:var(--accent)"></span></div>
+      <div style="font-size:13px;color:var(--muted)">+ AdamW/cosine → <span id="bar-final-label">2.0885</span></div>
+      <div class="bar"><span id="bar-final" style="width:88.1%;background:var(--good)"></span></div>
+    </div>
+  </div>
+
+  <h2>Architecture &amp; final configuration</h2>
+  <div class="split">
+    <div class="panel">
+      <h3 style="margin-top:0">Model (~1.52M params)</h3>
+      <ul>
+        <li>Decoder-only GPT, pre-norm, causal self-attention + GELU MLP (4×)</li>
+        <li><code>n_layer 4 · n_head 4 · n_embd 160</code></li>
+        <li><code>block_size 256</code> (context window)</li>
+        <li><b>Weight tying</b>: input embedding = output head</li>
+        <li>GPT-2 init: residual projections scaled by 1/√(2·n_layer)</li>
+        <li>vocab_size 1536 (BPE)</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">Training</h3>
+      <ul>
+        <li>Optimiser: <b>AdamW</b>, β=(0.9, 0.95)</li>
+        <li>LR: peak <b>6e-4</b>, 100-step linear warmup → cosine decay to 10%</li>
+        <li>Weight decay 0.1 (decoupled; off for bias/norm/embed)</li>
+        <li>Gradient clip 1.0</li>
+        <li>batch 8 · block 256 · 2000 steps · seed 1337 · CPU</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>Tokenizer — why it's the biggest lever</h2>
+  <p>bpb is measured <i>per byte</i>, so the only way to change the metric's <b>denominator</b> (rather than just fitting the byte stream harder) is to represent the same bytes in fewer, more meaningful tokens. The BPE was trained <b>only</b> on <code>train_corpus.txt</code>, keeps ids 0–255 as raw bytes, and is a verified lossless round-trip on arbitrary UTF-8 — including scripts and emoji it never saw in training:</p>
+  <pre>hello world                      → 7 tokens   ✓ round-trip
+नमस्ते दुनिया, यह हिंदी पाठ है।   → 27 tokens  ✓ round-trip
+日本語のテキスト (unseen script)  → 65 tokens  ✓ round-trip
+🚀🔥😀 / ZWJ 👨‍👩‍👧 / \x01\x02   →            ✓ round-trip
+Corpus: 7,318,592 bytes → 2,522,389 tokens = 2.90 bytes/token</pre>
+
+  <h2>Methodology &amp; tooling</h2>
+  <p>The direction of this submission is mine: diagnosing the byte-tokenizer / Devanagari problem as the primary loss driver, insisting on one isolated variable per run, reading the loss curves, and deciding under the deadline which wins to lock in (the three confirmed, independent ones) versus which higher-variance ideas to defer (depth, larger batch). The reasoning in <code>RUNLOG.md</code> and <code>NOTES.md</code> — especially why bits-per-byte makes the tokenizer the decisive lever — is mine to defend.</p>
+  <p>Per the assignment's disclosure requirement: I used an AI coding assistant to accelerate the mechanical work — writing the BPE implementation, the AdamW/warmup/cosine training loop, and the round-trip stress tests, and executing the runs. Every design decision, hypothesis, and conclusion was directed and validated by me against the official scorer.</p>
+
+  <h2>Reproduce</h2>
+  <pre># run inside the submission folder (env/ is the provided venv)
+python train_tokenizer.py --data data/train_corpus.txt --vocab_size 1536
+python train.py --data data/train_corpus.txt --steps 2000 --out ckpt.pt \
+    --n_layer 4 --n_head 4 --n_embd 160 --block_size 256 --batch 8 \
+    --lr 6e-4 --lr_schedule cosine --warmup 100 --weight_decay 0.1 --grad_clip 1.0
+python evaluate.py --checkpoint ckpt.pt --text_file data/dev_eval.txt</pre>
+
+  <div class="footer">
+    <span class="tag">CPU only</span><span class="tag">pure PyTorch + numpy + stdlib</span>
+    <span class="tag">no pretrained weights</span><span class="tag">evaluate.py interface unchanged</span>
+    <br>Deliverables: <code>ckpt.pt</code>, modified <code>model.py / tokenizer.py / train.py / evaluate.py</code>,
+    <code>RUNLOG.md</code>, <code>NOTES.md</code>, <code>SUMMARY.html</code>.
+  </div>
+
+</div>
+</body>
+</html>

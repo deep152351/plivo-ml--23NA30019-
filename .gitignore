@@ -1,0 +1,11 @@
+# Python caches
+__pycache__/
+*.pyc
+
+# Provided handout data (not a deliverable; graders supply their own hidden file)
+data/
+
+# Local virtualenv / scratch
+env/
+*.pt.tmp
+.claude/
